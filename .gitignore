@@ -1,0 +1,40 @@
+# Security & Credentials (CRITICAL - Never commit keys or secrets)
+*.json
+!package.json
+!package-lock.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.env
+*.env.*
+!.env.example
+
+# Temporary files created by scripts/curl
+tmp/
+*.tmp
+*.log
+
+# Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Editors & IDEs (Neovim, VS Code, JetBrains)
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+*.swp
+*.swo
+*~
+.netrwhist
+
+# Shell & Tool version managers
+.mise.user.toml
