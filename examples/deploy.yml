@@ -1,0 +1,66 @@
+# ==============================================================================
+# Example: fetch secrets from GCP Secret Manager without any stored key
+# Copy to .github/workflows/deploy.yml in your repository and adjust.
+#
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   GCP_PROJECT_ID   my-gcp-project
+#   GCP_WIF_PROVIDER projects/<NUMBER>/locations/global/workloadIdentityPools/<POOL>/providers/<PROVIDER>
+#   GCP_SA_EMAIL     github-secrets-reader@my-gcp-project.iam.gserviceaccount.com
+# They are identifiers, not credentials: they grant nothing on their own.
+#
+# The provider created by scripts/gcp/setup-wif-gcp.sh only accepts runs from
+# 'main' triggered by push or workflow_dispatch, so keep these triggers aligned.
+# ==============================================================================
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# Never run two deploys at the same time; queue instead of cancelling
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # actions/checkout
+      id-token: write # lets GitHub issue the OIDC token exchanged by WIF (only this job)
+    steps:
+      # Checkout before the WIF step: auth writes its credentials file into the workspace
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pin to a commit SHA of ZeckWork/awesome_workflows, never to a branch
+      - name: Fetch API token
+        id: api_token
+        uses: ZeckWork/github-actions/.github/actions/gcp-wif-secret-fetcher@b0f1d62705f6996551cefebd677e4d59e8b9c58a
+        with:
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+          secret_name: API_TOKEN
+
+      # One call per secret, each with its own step id
+      - name: Fetch database URL
+        id: database_url
+        uses: ZeckWork/github-actions/.github/actions/gcp-wif-secret-fetcher@b0f1d62705f6996551cefebd677e4d59e8b9c58a
+        with:
+          gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
+          wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA_EMAIL }}
+          secret_name: DATABASE_URL
+
+      # Pass secrets through env, never interpolate them inside the script
+      - name: Deploy
+        run: ./deploy.sh
+        env:
+          API_TOKEN: ${{ steps.api_token.outputs.secret_value }}
+          DATABASE_URL: ${{ steps.database_url.outputs.secret_value }}
