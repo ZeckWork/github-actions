@@ -1,0 +1,48 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint scripts and workflows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # actions/checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install linters
+        run: |
+          python3 -m pip install --user --only-binary=":all:" -r .github/requirements-lint.txt
+          go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+        env:
+          # actionlint is installed with go install so the Go checksum database verifies it
+          ACTIONLINT_VERSION: v1.7.12
+
+      - name: Bash syntax
+        run: |
+          for script in scripts/gcp/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: shellcheck
+        run: shellcheck scripts/gcp/*.sh
+
+      - name: actionlint
+        run: actionlint .github/workflows/*.yml examples/*.yml
+
+      - name: zizmor
+        run: zizmor --offline .github/workflows .github/actions examples/deploy.yml
