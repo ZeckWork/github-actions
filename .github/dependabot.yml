@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # Updates SHA-pinned actions and their version comments
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/gcp-wif-secret-fetcher"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Linters used by the Lint workflow
+  - package-ecosystem: pip
+    directory: "/.github"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      linters:
+        patterns: ["*"]
